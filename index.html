@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GachaBuild Vault — Build & Rotazioni</title>
+
+  <!-- PWA -->
+  <meta name="theme-color" content="#070b14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="GachaVault" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              950: '#070b14',
+              900: '#0d1321',
+              850: '#131c31',
+              800: '#1b263f',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html { background: #070b14; -webkit-tap-highlight-color: transparent; }
+    body {
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+    .app-header { padding-top: env(safe-area-inset-top); }
+    #toast-container { bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+    .app-footer { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+
+    /* Evita lo zoom automatico di iOS quando si tocca un campo di testo */
+    @media (max-width: 1024px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
+
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+
+    /* Custom scrollbar per tema dark gaming */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1321;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #273554;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b4f7a;
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(21, 30, 50, 0.9), rgba(13, 19, 33, 0.95));
+      backdrop-filter: blur(12px);
+    }
+    .modal-enter {
+      animation: modalFadeIn 0.2s ease-out forwards;
+    }
+    @keyframes modalFadeIn {
+      from { opacity: 0; transform: scale(0.96) translateY(8px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-indigo-500/40 selection:text-indigo-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed right-5 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Navbar Superiore -->
+  <header class="app-header sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/85 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Logo -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/25">
+          <i class="fa-solid fa-layer-group text-white text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-indigo-200 to-cyan-300 bg-clip-text text-transparent">
+            GachaBuild Vault
+          </h1>
+          <p class="text-[11px] text-slate-400 font-medium hidden sm:block">Database personale di Build & Rotazioni</p>
+        </div>
+      </div>
+
+      <!-- Azioni Principali -->
+      <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap">
+        <button onclick="exportData()" title="Esporta backup JSON" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-850 hover:bg-slate-800 border border-slate-700/70 text-slate-200 transition flex items-center gap-2">
+          <i class="fa-solid fa-download text-cyan-400"></i>
+          <span class="hidden md:inline">Esporta JSON</span>
+        </button>
+
+        <label title="Importa backup JSON" class="cursor-pointer px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-850 hover:bg-slate-800 border border-slate-700/70 text-slate-200 transition flex items-center gap-2">
+          <i class="fa-solid fa-upload text-emerald-400"></i>
+          <span class="hidden md:inline">Importa JSON</span>
+          <input type="file" id="import-input" accept=".json,application/json" class="hidden" onchange="importData(event)" />
+        </label>
+
+        <button onclick="openModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white shadow-lg shadow-indigo-600/25 transition flex items-center gap-2 active:scale-95">
+          <i class="fa-solid fa-plus"></i>
+          <span>Nuova Build</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Barra Filtri Gioco (Tabs) -->
+    <div class="border-t border-slate-800/60 bg-slate-900/50">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar" id="game-tabs">
+        <!-- Popolato via JS -->
+      </div>
+    </div>
+
+    <!-- Toggle Sezione: Build | Da fare & Eventi -->
+    <div class="border-t border-slate-800/50 bg-slate-950/60">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+        <div class="inline-flex p-1 rounded-xl bg-slate-900 border border-slate-800/90">
+          <button id="view-tab-builds" onclick="switchView('builds')" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-indigo-600 text-white shadow-sm">
+            <i class="fa-solid fa-layer-group"></i>
+            <span>Build</span>
+          </button>
+          <button id="view-tab-tasks" onclick="switchView('tasks')" class="px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-400 hover:text-slate-200">
+            <i class="fa-solid fa-list-check"></i>
+            <span>Da fare &amp; Eventi</span>
+            <span id="pending-tasks-badge" class="hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">0</span>
+          </button>
+        </div>
+
+        <button id="btn-new-task-top" onclick="openTaskModal()" class="hidden px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-600/20 transition items-center gap-2 active:scale-95">
+          <i class="fa-solid fa-plus"></i>
+          <span>Nuova Attività</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenuto Principale -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+    <!-- ==================== SEZIONE BUILD ==================== -->
+    <div id="builds-section">
+      <!-- Barra di Ricerca e Filtri Secondari -->
+      <section class="glass-card rounded-2xl border border-slate-800/80 p-4 mb-6 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+        <div class="relative flex-1">
+          <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+          <input type="search" id="search-input" oninput="renderCards()" placeholder="Cerca personaggio, arma, set, team..." class="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="flex flex-wrap sm:flex-nowrap gap-2.5 items-center">
+          <select id="filter-element" onchange="renderCards()" class="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="all">Tutti gli Elementi</option>
+          </select>
+          <select id="filter-role" onchange="renderCards()" class="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="all">Tutti i Ruoli</option>
+          </select>
+          <button onclick="resetFilters()" title="Azzera filtri" class="px-3.5 py-2.5 rounded-xl bg-slate-850 hover:bg-slate-800 border border-slate-700/70 text-xs sm:text-sm font-medium text-slate-300 transition flex items-center gap-2 whitespace-nowrap">
+            <i class="fa-solid fa-rotate-left"></i>
+            <span>Reset</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Contatore -->
+      <div class="flex items-center justify-between mb-4 px-1">
+        <div class="text-sm text-slate-400">
+          Visualizzate <span id="visible-count" class="font-bold text-white">0</span> build su <span id="total-count" class="font-semibold text-indigo-300">0</span>
+        </div>
+        <div class="text-xs text-slate-500 hidden sm:flex items-center gap-1.5">
+          <i class="fa-solid fa-floppy-disk text-emerald-500"></i> Salvataggio automatico locale
+        </div>
+      </div>
+
+      <!-- Griglia Build -->
+      <div id="builds-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        <!-- Popolato via JS -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="empty-state" class="hidden flex-col items-center justify-center py-20 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-4 text-slate-500 text-2xl">
+          <i class="fa-solid fa-ghost"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-200 mb-1">Nessuna build trovata</h3>
+        <p class="text-sm text-slate-400 max-w-sm mb-5">Prova a modificare i filtri di ricerca oppure aggiungi un nuovo personaggio al tuo database.</p>
+        <button onclick="openModal()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-semibold text-white transition">
+          <i class="fa-solid fa-plus mr-2"></i> Crea la prima build
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== SEZIONE DA FARE & EVENTI ==================== -->
+    <div id="tasks-section" class="hidden">
+      <!-- Barra Filtri Task -->
+      <section class="glass-card rounded-2xl border border-slate-800/80 p-4 mb-6 flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+        <!-- Filtri Stato -->
+        <div class="inline-flex p-1 rounded-xl bg-slate-950/80 border border-slate-800 self-start">
+          <button onclick="setTaskStatusFilter('all')" id="task-status-all" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-slate-800 text-white">Tutti</button>
+          <button onclick="setTaskStatusFilter('pending')" id="task-status-pending" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200">Da fare</button>
+          <button onclick="setTaskStatusFilter('done')" id="task-status-done" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200">Completati</button>
+        </div>
+
+        <div class="flex flex-wrap sm:flex-nowrap gap-2.5 items-center">
+          <select id="task-filter-category" onchange="renderTasks()" class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+            <option value="all">Tutte le Categorie</option>
+            <option value="Farming">Farming</option>
+            <option value="Quest">Quest</option>
+            <option value="Evento">Evento</option>
+            <option value="Endgame">Endgame</option>
+            <option value="Altro">Altro</option>
+          </select>
+
+          <select id="task-sort-by" onchange="renderTasks()" class="flex-1 sm:flex-none px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+            <option value="priority">Ordina: Priorità</option>
+            <option value="created">Ordina: Più recenti</option>
+          </select>
+
+          <button onclick="openTaskModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-plus"></i> Aggiungi
+          </button>
+        </div>
+      </section>
+
+      <!-- Statistiche Rapide Task -->
+      <div class="flex items-center justify-between mb-4 px-1">
+        <div class="text-sm text-slate-400">
+          Visualizzate <span id="tasks-visible-count" class="font-bold text-white">0</span> attività (<span id="tasks-pending-count" class="font-semibold text-amber-300">0</span> da fare)
+        </div>
+        <div class="text-xs text-slate-500 hidden sm:flex items-center gap-1.5">
+          <i class="fa-solid fa-floppy-disk text-emerald-500"></i> Incluso nel backup JSON
+        </div>
+      </div>
+
+      <!-- Lista Task -->
+      <div id="tasks-list" class="space-y-3">
+        <!-- Popolato via JS -->
+      </div>
+
+      <!-- Empty State Task -->
+      <div id="tasks-empty-state" class="hidden flex-col items-center justify-center py-20 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center mb-4 text-slate-500 text-2xl">
+          <i class="fa-solid fa-clipboard-check"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-200 mb-1">Nessuna attività in programma</h3>
+        <p class="text-sm text-slate-400 max-w-sm mb-5">Tieni traccia di materiali da farmare, quest, eventi in scadenza o reset endgame per il gioco selezionato.</p>
+        <button onclick="openTaskModal()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold text-white transition">
+          <i class="fa-solid fa-plus mr-2"></i> Aggiungi la prima attività
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="app-footer border-t border-slate-800/60 pt-4 px-4 text-center text-xs text-slate-500">
+    GachaBuild Vault • Tutti i dati sono salvati localmente su questo dispositivo. Usa Esporta/Importa JSON per trasferirli tra telefono e tablet.
+  </footer>
+
+  <!-- Modale Crea / Modifica Build -->
+  <div id="build-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
+    <div class="modal-enter relative w-full max-w-3xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <!-- Header Modale -->
+      <div class="px-5 sm:px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+        <h2 id="modal-title" class="text-lg font-bold text-white flex items-center gap-2.5">
+          <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i>
+          Nuova Build
+        </h2>
+        <button onclick="closeModal()" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Body Form -->
+      <form id="build-form" onsubmit="saveBuild(event)" class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5">
+        <input type="hidden" id="edit-id" value="" />
+
+        <!-- Selezione Gioco -->
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Gioco *</label>
+          <select id="field-game" onchange="onGameChange()" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500 font-medium">
+            <option value="Genshin Impact">Genshin Impact</option>
+            <option value="Wuthering Waves">Wuthering Waves</option>
+            <option value="Zenless Zone Zero">Zenless Zone Zero</option>
+            <option value="Arknights: Endfield">Arknights: Endfield</option>
+            <option value="Silver Palace">Silver Palace</option>
+          </select>
+        </div>
+
+        <!-- Campi Base -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="sm:col-span-1">
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nome Personaggio *</label>
+            <input type="text" id="field-name" required placeholder="es. Arlecchino" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+
+          <div>
+            <label id="label-element" class="block text-xs font-semibold text-slate-300 mb-1.5">Elemento *</label>
+            <select id="field-element" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"></select>
+          </div>
+
+          <div>
+            <label id="label-role" class="block text-xs font-semibold text-slate-300 mb-1.5">Ruolo *</label>
+            <select id="field-role" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"></select>
+          </div>
+        </div>
+
+        <!-- Equipaggiamento Dinamico -->
+        <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+            <i class="fa-solid fa-shield-halved"></i> Equipaggiamento & Build
+          </h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label id="label-weapon" class="block text-xs font-semibold text-slate-300 mb-1.5">Arma</label>
+              <input type="text" id="field-weapon" placeholder="es. Crimson Moon's Semblance" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+
+            <div>
+              <label id="label-set" class="block text-xs font-semibold text-slate-300 mb-1.5">Set Artefatti</label>
+              <input type="text" id="field-set" placeholder="es. 4x Fragment of Harmonic Whimsy" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+
+            <!-- Campo Extra Dinamico (es. Echo 4-cost per WuWa, 2pz per ZZZ, Fazione per Silver Palace) -->
+            <div id="wrapper-extra" class="hidden sm:col-span-2">
+              <label id="label-extra" class="block text-xs font-semibold text-slate-300 mb-1.5">Extra</label>
+              <input type="text" id="field-extra" placeholder="" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label id="label-mainstats" class="block text-xs font-semibold text-slate-300 mb-1.5">Stat Principali (Sands / Goblet / Circlet)</label>
+              <input type="text" id="field-mainstats" placeholder="es. ATK% / Pyro DMG / Crit DMG" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+
+            <div>
+              <label id="label-priority" class="block text-xs font-semibold text-slate-300 mb-1.5">Priorità Talenti</label>
+              <input type="text" id="field-priority" placeholder="es. NA > Skill = Burst" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Team & Note -->
+        <div class="space-y-4">
+          <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                <i class="fa-solid fa-users"></i> Team Consigliato & <span id="label-team-artifacts-header">Artefatti</span>
+              </h3>
+              <button type="button" onclick="addTeamMemberInput()" class="px-3 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-plus"></i> Aggiungi membro
+              </button>
+            </div>
+
+            <div id="team-members-editor" class="space-y-2">
+              <!-- Team member inputs generati dinamicamente -->
+            </div>
+            <p id="team-empty-hint" class="text-xs text-slate-500 italic">Nessun membro inserito. Clicca "Aggiungi membro" per indicare chi usare nel team e il suo set consigliato.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5"><i class="fa-solid fa-note-sticky text-amber-400 mr-1"></i> Note & Substat</label>
+            <input type="text" id="field-notes" placeholder="es. Crit Rate 75%+, ER 120%, EM utile in Vape" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <!-- Sezione Rotazione Step-by-Step -->
+        <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-2">
+              <i class="fa-solid fa-arrows-rotate"></i> Rotazione Combo (Step Ordinati)
+            </h3>
+            <button type="button" onclick="addRotationStepInput()" class="px-3 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/35 border border-purple-500/40 text-purple-300 text-xs font-semibold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-plus"></i> Aggiungi Step
+            </button>
+          </div>
+
+          <div id="rotation-steps-editor" class="space-y-2">
+            <!-- Step inputs generati dinamicamente -->
+          </div>
+          <p id="rotation-empty-hint" class="text-xs text-slate-500 italic">Nessuno step inserito. Clicca "Aggiungi Step" per costruire la sequenza della rotazione.</p>
+        </div>
+
+        <!-- Footer Modale (Azioni) -->
+        <div class="pt-2 flex items-center justify-end gap-3 border-t border-slate-800">
+          <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200 transition">
+            Annulla
+          </button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-sm font-semibold text-white shadow-lg shadow-indigo-600/25 transition">
+            <i class="fa-solid fa-floppy-disk mr-1.5"></i> Salva Build
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modale Conferma Eliminazione (nessun alert/confirm nativo) -->
+  <div id="confirm-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="modal-enter bg-slate-900 border border-slate-700 rounded-2xl p-6 max-w-sm w-full shadow-2xl text-center">
+      <div class="w-12 h-12 rounded-full bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto mb-3 text-xl">
+        <i class="fa-solid fa-trash-can"></i>
+      </div>
+      <h3 id="confirm-modal-title" class="text-base font-bold text-white mb-1">Eliminare questa build?</h3>
+      <p class="text-xs text-slate-400 mb-5">L'azione non può essere annullata. Se vuoi tenerne una copia, usa prima "Esporta JSON".</p>
+      <div class="flex gap-3 justify-center">
+        <button onclick="closeConfirmModal()" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200 transition">Annulla</button>
+        <button id="confirm-delete-btn" class="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-sm font-semibold text-white transition">Elimina</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale Crea / Modifica Attività (Da fare & Eventi) -->
+  <div id="task-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-5 overflow-y-auto">
+    <div class="modal-enter relative w-full max-w-xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden my-auto">
+      <!-- Header -->
+      <div class="px-5 sm:px-6 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+        <h2 id="task-modal-title" class="text-lg font-bold text-white flex items-center gap-2.5">
+          <i class="fa-solid fa-list-check text-emerald-400"></i>
+          Nuova Attività
+        </h2>
+        <button onclick="closeTaskModal()" class="w-8 h-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <!-- Form -->
+      <form id="task-form" onsubmit="saveTask(event)" class="p-5 sm:p-6 space-y-4">
+        <input type="hidden" id="task-edit-id" value="" />
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Gioco *</label>
+          <select id="task-field-game" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500 font-medium">
+            <option value="Genshin Impact">Genshin Impact</option>
+            <option value="Wuthering Waves">Wuthering Waves</option>
+            <option value="Zenless Zone Zero">Zenless Zone Zero</option>
+            <option value="Arknights: Endfield">Arknights: Endfield</option>
+            <option value="Silver Palace">Silver Palace</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Titolo Attività *</label>
+          <input type="text" id="task-field-title" required placeholder="es. Farmare talenti per Sandrone" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Categoria *</label>
+            <select id="task-field-category" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500">
+              <option value="Farming">Farming</option>
+              <option value="Quest">Quest</option>
+              <option value="Evento">Evento</option>
+              <option value="Endgame">Endgame</option>
+              <option value="Altro">Altro</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1.5">Priorità *</label>
+            <select id="task-field-priority" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500">
+              <option value="Alta">Alta</option>
+              <option value="Media" selected>Media</option>
+              <option value="Bassa">Bassa</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Scadenza (opzionale)</label>
+          <input type="text" id="task-field-due" placeholder="es. Domenica, Fine patch, 31/12..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Note aggiuntive (opzionali)</label>
+          <textarea id="task-field-notes" rows="2" placeholder="Dettagli utili, dominio da fare, materiali mancanti..." class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-emerald-500 resize-none"></textarea>
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-800">
+          <button type="button" onclick="closeTaskModal()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-sm font-medium text-slate-200 transition">
+            Annulla
+          </button>
+          <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition">
+            <i class="fa-solid fa-floppy-disk mr-1.5"></i> Salva Attività
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAZIONE GIOCHI
+    // (modifica qui elementi, ruoli ed etichette di ogni gioco)
+    // =========================================================================
+    const GAMES = ['Tutti', 'Genshin Impact', 'Wuthering Waves', 'Zenless Zone Zero', 'Arknights: Endfield', 'Silver Palace'];
+
+    const GAME_CONFIG = {
+      'Genshin Impact': {
+        accent: 'from-amber-400 via-orange-500 to-rose-500',
+        badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        elementLabel: 'Elemento',
+        roleLabel: 'Ruolo',
+        weaponLabel: 'Arma',
+        setLabel: 'Set Artefatti',
+        mainstatsLabel: 'Stat Principali (Sands / Goblet / Circlet)',
+        priorityLabel: 'Priorità Talenti',
+        teamArtifactLabel: 'Artefatti',
+        extraLabel: null,
+        elements: ['Pyro', 'Hydro', 'Anemo', 'Electro', 'Dendro', 'Cryo', 'Geo', 'Altro'],
+        roles: ['DPS Principale', 'Sub-DPS', 'Support', 'Healer', 'Shielder']
+      },
+      'Wuthering Waves': {
+        accent: 'from-cyan-400 via-sky-500 to-indigo-500',
+        badge: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+        elementLabel: 'Attributo',
+        roleLabel: 'Ruolo',
+        weaponLabel: 'Arma',
+        setLabel: 'Set Echo',
+        mainstatsLabel: 'Stat Principali Echo (4-cost / 3-cost / 1-cost)',
+        priorityLabel: 'Priorità Skill',
+        teamArtifactLabel: 'Set Echo',
+        extraLabel: 'Echo 4-cost principale',
+        elements: ['Glacio', 'Fusion', 'Electro', 'Aero', 'Spectro', 'Havoc', 'Altro'],
+        roles: ['Main DPS', 'Sub-DPS', 'Support', 'Healer']
+      },
+      'Zenless Zone Zero': {
+        accent: 'from-yellow-300 via-amber-400 to-red-500',
+        badge: 'bg-yellow-500/15 text-yellow-300 border-yellow-500/30',
+        elementLabel: 'Attributo',
+        roleLabel: 'Specialità',
+        weaponLabel: 'Amplificatore (W-Engine)',
+        setLabel: 'Dischi Driver',
+        mainstatsLabel: 'Stat Principali (Disco 4 / 5 / 6)',
+        priorityLabel: 'Priorità Abilità',
+        teamArtifactLabel: 'Dischi Driver',
+        extraLabel: 'Set 2 pezzi',
+        elements: ['Physical', 'Fire', 'Ice', 'Electric', 'Ether', 'Wind', 'Lumiflux', 'Frost', 'Honed Edge', 'Auric Ink'],
+        roles: ['Attack', 'Stun', 'Anomaly', 'Support', 'Defense', 'Rupture', 'Armorer']
+      },
+      'Arknights: Endfield': {
+        accent: 'from-lime-300 via-emerald-400 to-teal-500',
+        badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        elementLabel: 'Attributo',
+        roleLabel: 'Classe',
+        weaponLabel: 'Arma',
+        setLabel: 'Equipaggiamento',
+        mainstatsLabel: 'Stat Principali',
+        priorityLabel: 'Priorità Abilità',
+        teamArtifactLabel: 'Equipaggiamento',
+        extraLabel: null,
+        elements: ['Physical', 'Heat', 'Cryo', 'Nature', 'Electric'],
+        roles: ['Guard', 'Defender', 'Supporter', 'Caster', 'Vanguard', 'Striker']
+      },
+      'Silver Palace': {
+        accent: 'from-fuchsia-400 via-purple-500 to-indigo-500',
+        badge: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+        elementLabel: 'Elemento',
+        roleLabel: 'Identità',
+        weaponLabel: 'Arma',
+        setLabel: 'Set Equipaggiamento',
+        mainstatsLabel: 'Stat Principali',
+        priorityLabel: 'Priorità Abilità',
+        teamArtifactLabel: 'Equipaggiamento',
+        extraLabel: 'Stile di combattimento (es. Striker, Resonance Striker, Support)',
+        elements: ['Ignis', 'Glacies', 'Fulmen', 'Gravitas', 'Radiatio', 'Alba', 'Ferrugo'],
+        roles: ['Hero', 'Guardian', 'Outlaw', 'Victim', 'Saviour', 'Witness']
+      }
+    };
+
+    const ELEMENT_COLORS = {
+      Pyro: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+      Hydro: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+      Anemo: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+      Electro: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+      Dendro: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
+      Cryo: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      Geo: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      Glacio: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      Fusion: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+      Aero: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+      Spectro: 'bg-yellow-500/15 text-yellow-300 border-yellow-500/30',
+      Havoc: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+      Fisico: 'bg-slate-400/15 text-slate-200 border-slate-400/30',
+      Fuoco: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+      Ghiaccio: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      Elettrico: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+      Etere: 'bg-pink-500/15 text-pink-300 border-pink-500/30',
+      Calore: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+      Criogenico: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      Natura: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
+      Acqua: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+      Terra: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      Aria: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+      Luce: 'bg-yellow-500/15 text-yellow-300 border-yellow-500/30',
+      Ombra: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+      Neutro: 'bg-slate-500/15 text-slate-300 border-slate-500/30',
+      Physical: 'bg-slate-400/15 text-slate-200 border-slate-400/30',
+      Fire: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+      Ice: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      Electric: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+      Ether: 'bg-pink-500/15 text-pink-300 border-pink-500/30',
+      Wind: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+      Lumiflux: 'bg-yellow-500/15 text-yellow-200 border-yellow-500/30',
+      Frost: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+      'Honed Edge': 'bg-red-500/15 text-red-300 border-red-500/30',
+      'Auric Ink': 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      Heat: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+      Nature: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
+      Ignis: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+      Glacies: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      Fulmen: 'bg-violet-500/15 text-violet-300 border-violet-500/30',
+      Gravitas: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+      Radiatio: 'bg-lime-500/15 text-lime-300 border-lime-500/30',
+      Alba: 'bg-yellow-500/15 text-yellow-200 border-yellow-500/30',
+      Ferrugo: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+      default: 'bg-slate-500/15 text-slate-300 border-slate-500/30'
+    };
+
+    // =========================================================================
+    // DATI INIZIALI DI ESEMPIO (BUILD)
+    // =========================================================================
+    const SAMPLE_BUILDS = [
+      {
+        id: 'sample-gi-esempio',
+        game: 'Genshin Impact',
+        name: 'Personaggio Esempio',
+        element: 'Pyro',
+        role: 'DPS Principale',
+        weapon: 'Arma di esempio',
+        set: '4x Set di esempio',
+        extra: '',
+        mainstats: 'ATK% / Pyro DMG / Crit DMG',
+        priority: 'NA > Skill = Burst',
+        team: [
+          { name: 'Support 1', artifacts: '4x Set support' },
+          { name: 'Healer 1', artifacts: '4x Set healer' }
+        ],
+        notes: 'Build di esempio: modificala o eliminala quando vuoi.',
+        rotation: [
+          { actor: 'Support 1', action: 'E → Q' },
+          { actor: 'Personaggio Esempio', action: 'E → Q → NA' },
+          { actor: 'Healer 1', action: 'E' }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // DATI INIZIALI DI ESEMPIO (TASK)
+    // =========================================================================
+    const SAMPLE_TASKS = [
+      {
+        id: 'sample-task-gi-1',
+        game: 'Genshin Impact',
+        title: 'Farmare libri talenti per Sandrone',
+        category: 'Farming',
+        priority: 'Alta',
+        due: 'Domenica',
+        notes: 'Accumulare abbastanza libri viola per portare NA e Skill almeno al 9.',
+        done: false,
+        createdAt: Date.now() - 3600000 * 3
+      },
+      {
+        id: 'sample-task-gi-2',
+        game: 'Genshin Impact',
+        title: 'Completare Abisso / reset Endgame',
+        category: 'Endgame',
+        priority: 'Media',
+        due: 'Fine mese',
+        notes: 'Provare il team Sandrone, Danica, Odette e Alyosha nel secondo lato.',
+        done: false,
+        createdAt: Date.now() - 3600000 * 2
+      },
+      {
+        id: 'sample-task-zzz-1',
+        game: 'Zenless Zone Zero',
+        title: 'Shiyu Defense & Evento principale',
+        category: 'Evento',
+        priority: 'Alta',
+        due: 'Fine patch',
+        notes: 'Riscattare tutte le Polychrome prima della scadenza.',
+        done: false,
+        createdAt: Date.now() - 3600000
+      }
+    ];
+
+    const TASK_CATEGORY_STYLES = {
+      Farming: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      Quest: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
+      Evento: 'bg-fuchsia-500/15 text-fuchsia-300 border-fuchsia-500/30',
+      Endgame: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      Altro: 'bg-slate-500/15 text-slate-300 border-slate-500/30'
+    };
+
+    const TASK_PRIORITY_CONFIG = {
+      Alta: {
+        weight: 3,
+        badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        dot: 'bg-rose-500'
+      },
+      Media: {
+        weight: 2,
+        badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        dot: 'bg-amber-400'
+      },
+      Bassa: {
+        weight: 1,
+        badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        dot: 'bg-emerald-400'
+      }
+    };
+
+    // =========================================================================
+    // STATO APPLICAZIONE E INIZIALIZZAZIONE
+    // =========================================================================
+    const STORAGE_KEY = 'gachabuild_vault_data_v1';
+    const TASKS_STORAGE_KEY = 'gachabuild_vault_tasks_v1';
+    let builds = [];
+    let tasks = [];
+    let activeGame = 'Tutti';
+    let activeView = 'builds'; // 'builds' | 'tasks'
+    let taskStatusFilter = 'all'; // 'all' | 'pending' | 'done'
+    let deleteTargetId = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+      loadFromStorage();
+      saveToStorage();
+      loadTasksFromStorage();
+      renderGameTabs();
+      populateFilterDropdowns();
+      renderCards();
+      renderTasks();
+      updatePendingTasksBadge();
+    });
+
+    // Converte vecchi formati team (stringa "A / B / C" o array di stringhe) in array di oggetti { name, artifacts }
+    function normalizeTeam(team) {
+      if (!team) return [];
+      if (typeof team === 'string') {
+        return team
+          .split('/')
+          .map(s => s.trim())
+          .filter(Boolean)
+          .map(name => ({ name, artifacts: '' }));
+      }
+      if (Array.isArray(team)) {
+        return team
+          .map(item => {
+            if (typeof item === 'string') {
+              return { name: item.trim(), artifacts: '' };
+            }
+            if (item && typeof item === 'object') {
+              return {
+                name: String(item.name || '').trim(),
+                artifacts: String(item.artifacts || '').trim(),
+                role: item.role ? String(item.role).trim() : ''
+              };
+            }
+            return null;
+          })
+          .filter(m => m && m.name);
+      }
+      return [];
+    }
+
+    const VALUE_MIGRATIONS = {
+      'Zenless Zone Zero': {
+        element: { Fisico: 'Physical', Fuoco: 'Fire', Ghiaccio: 'Ice', Elettrico: 'Electric', Etere: 'Ether' },
+        role: { Attacco: 'Attack', Anomalia: 'Anomaly', Supporto: 'Support', Difesa: 'Defense' }
+      },
+      'Arknights: Endfield': {
+        element: { Fisico: 'Physical', Calore: 'Heat', Criogenico: 'Cryo', Natura: 'Nature', Elettrico: 'Electric' },
+        role: {}
+      },
+      'Silver Palace': {
+        element: { Fuoco: 'Ignis', Ghiaccio: 'Glacies', Elettrico: 'Fulmen' },
+        role: {}
+      }
+    };
+
+    function migrateBuild(b) {
+      const out = { ...b, team: normalizeTeam(b.team) };
+      const m = VALUE_MIGRATIONS[out.game];
+      if (m) {
+        if (m.element[out.element]) out.element = m.element[out.element];
+        if (m.role[out.role]) out.role = m.role[out.role];
+      }
+      return out;
+    }
+
+    // Imposta una select; se il valore salvato non è più nell'elenco lo aggiunge, così non va perso
+    function setSelectValue(id, value) {
+      const sel = document.getElementById(id);
+      if (value && ![...sel.options].some(o => o.value === value)) {
+        const opt = document.createElement('option');
+        opt.value = value;
+        opt.textContent = value;
+        sel.appendChild(opt);
+      }
+      sel.value = value || '';
+    }
+
+    function safeGetItem(key) {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    }
+
+    function safeSetItem(key, value) {
+      try { localStorage.setItem(key, value); } catch (e) {
+        showToast('Impossibile salvare: memoria del browser non disponibile.', 'error');
+      }
+    }
+
+    function loadFromStorage() {
+      const saved = safeGetItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          builds = Array.isArray(parsed)
+            ? parsed.map(b => migrateBuild(b))
+            : JSON.parse(JSON.stringify(SAMPLE_BUILDS));
+        } catch (e) {
+          builds = JSON.parse(JSON.stringify(SAMPLE_BUILDS));
+        }
+      } else {
+        builds = JSON.parse(JSON.stringify(SAMPLE_BUILDS));
+        saveToStorage();
+      }
+    }
+
+    function saveToStorage() {
+      safeSetItem(STORAGE_KEY, JSON.stringify(builds));
+    }
+
+    function loadTasksFromStorage() {
+      const saved = safeGetItem(TASKS_STORAGE_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          tasks = Array.isArray(parsed) ? parsed : JSON.parse(JSON.stringify(SAMPLE_TASKS));
+        } catch (e) {
+          tasks = JSON.parse(JSON.stringify(SAMPLE_TASKS));
+        }
+      } else {
+        tasks = JSON.parse(JSON.stringify(SAMPLE_TASKS));
+        saveTasksToStorage();
+      }
+    }
+
+    function saveTasksToStorage() {
+      safeSetItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
+    }
+
+    function switchView(view) {
+      activeView = view;
+      const buildsSec = document.getElementById('builds-section');
+      const tasksSec = document.getElementById('tasks-section');
+      const tabBuilds = document.getElementById('view-tab-builds');
+      const tabTasks = document.getElementById('view-tab-tasks');
+      const btnNewTaskTop = document.getElementById('btn-new-task-top');
+
+      if (view === 'builds') {
+        buildsSec.classList.remove('hidden');
+        tasksSec.classList.add('hidden');
+        tabBuilds.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-indigo-600 text-white shadow-sm';
+        tabTasks.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-400 hover:text-slate-200';
+        btnNewTaskTop.classList.add('hidden');
+        btnNewTaskTop.classList.remove('flex');
+      } else {
+        buildsSec.classList.add('hidden');
+        tasksSec.classList.remove('hidden');
+        tabTasks.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 bg-emerald-600 text-white shadow-sm';
+        tabBuilds.className = 'px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 text-slate-400 hover:text-slate-200';
+        btnNewTaskTop.classList.remove('hidden');
+        btnNewTaskTop.classList.add('flex');
+        renderTasks();
+      }
+      renderGameTabs();
+    }
+
+    // =========================================================================
+    // RENDERING UI
+    // =========================================================================
+    function renderGameTabs() {
+      const container = document.getElementById('game-tabs');
+      container.innerHTML = GAMES.map(game => {
+        const isActive = activeGame === game;
+        const count = activeView === 'tasks'
+          ? (game === 'Tutti' ? tasks.filter(t => !t.done).length : tasks.filter(t => t.game === game && !t.done).length)
+          : (game === 'Tutti' ? builds.length : builds.filter(b => b.game === game).length);
+        return `
+          <button
+            onclick="selectGame('${game.replace(/'/g, "\\'")}')"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-2 border ${
+              isActive
+                ? 'bg-indigo-600/20 border-indigo-500/60 text-indigo-200 shadow-sm'
+                : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+            }"
+          >
+            <span>${game}</span>
+            <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold ${isActive ? 'bg-indigo-500/30 text-indigo-200' : 'bg-slate-800 text-slate-400'}">
+              ${count}
+            </span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectGame(game) {
+      activeGame = game;
+      renderGameTabs();
+      populateFilterDropdowns();
+      renderCards();
+      renderTasks();
+    }
+
+    function populateFilterDropdowns() {
+      const elSelect = document.getElementById('filter-element');
+      const roleSelect = document.getElementById('filter-role');
+      const prevEl = elSelect.value;
+      const prevRole = roleSelect.value;
+
+      const source = activeGame === 'Tutti' ? builds : builds.filter(b => b.game === activeGame);
+      const uniqueElements = [...new Set(source.map(b => b.element).filter(Boolean))].sort();
+      const uniqueRoles = [...new Set(source.map(b => b.role).filter(Boolean))].sort();
+
+      elSelect.innerHTML = '<option value="all">Tutti gli Elementi</option>' +
+        uniqueElements.map(el => `<option value="${escapeHtml(el)}">${escapeHtml(el)}</option>`).join('');
+
+      roleSelect.innerHTML = '<option value="all">Tutti i Ruoli</option>' +
+        uniqueRoles.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join('');
+
+      if (uniqueElements.includes(prevEl)) elSelect.value = prevEl;
+      if (uniqueRoles.includes(prevRole)) roleSelect.value = prevRole;
+    }
+
+    function resetFilters() {
+      document.getElementById('search-input').value = '';
+      document.getElementById('filter-element').value = 'all';
+      document.getElementById('filter-role').value = 'all';
+      activeGame = 'Tutti';
+      renderGameTabs();
+      populateFilterDropdowns();
+      renderCards();
+      renderTasks();
+    }
+
+    function renderCards() {
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const filterEl = document.getElementById('filter-element').value;
+      const filterRole = document.getElementById('filter-role').value;
+
+      const filtered = builds.filter(b => {
+        if (activeGame !== 'Tutti' && b.game !== activeGame) return false;
+        if (filterEl !== 'all' && b.element !== filterEl) return false;
+        if (filterRole !== 'all' && b.role !== filterRole) return false;
+        if (query) {
+          const teamText = normalizeTeam(b.team).map(m => `${m.name} ${m.artifacts}`).join(' ');
+          const hay = `${b.name} ${b.role} ${b.element} ${b.weapon} ${b.set} ${teamText} ${b.notes}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('visible-count').textContent = filtered.length;
+      document.getElementById('total-count').textContent = builds.length;
+
+      const grid = document.getElementById('builds-grid');
+      const empty = document.getElementById('empty-state');
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        empty.classList.add('flex');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      empty.classList.remove('flex');
+
+      grid.innerHTML = filtered.map(build => {
+        const cfg = GAME_CONFIG[build.game] || GAME_CONFIG['Genshin Impact'];
+        const elClass = ELEMENT_COLORS[build.element] || ELEMENT_COLORS.default;
+        const teamList = normalizeTeam(build.team);
+        const teamArtifactLabel = cfg.teamArtifactLabel || 'Artefatti';
+
+        const teamHtml = teamList.length > 0
+          ? `
+            <div class="pt-2 border-t border-slate-800/70">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-users"></i> Team consigliato & ${escapeHtml(teamArtifactLabel)}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                ${teamList.map(member => `
+                  <div class="px-2.5 py-2 rounded-lg bg-slate-950/85 border border-slate-800/90 flex flex-col gap-0.5">
+                    <span class="text-xs font-bold text-slate-100 leading-tight">${escapeHtml(member.name)}</span>
+                    ${member.artifacts ? `
+                      <span class="text-[10px] leading-snug text-cyan-300/95 flex items-start gap-1">
+                        <i class="fa-solid fa-gem text-[9px] mt-0.5 shrink-0 opacity-80"></i>
+                        <span class="break-words">${escapeHtml(member.artifacts)}</span>
+                      </span>
+                    ` : `
+                      <span class="text-[10px] text-slate-500 italic">${escapeHtml(teamArtifactLabel)}: da inserire</span>
+                    `}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `
+          : '';
+
+        const rotationHtml = (build.rotation && build.rotation.length > 0)
+          ? build.rotation.map((step, i) => `
+              <div class="flex items-center gap-1.5">
+                <div class="px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-800 text-[11px] flex flex-col">
+                  <span class="font-bold text-indigo-300 leading-tight">${escapeHtml(step.actor)}</span>
+                  <span class="text-slate-300 leading-tight">${escapeHtml(step.action)}</span>
+                </div>
+                ${i < build.rotation.length - 1 ? '<i class="fa-solid fa-chevron-right text-[10px] text-slate-600"></i>' : ''}
+              </div>
+            `).join('')
+          : '<span class="text-xs text-slate-500 italic">Nessuna rotazione inserita</span>';
+
+        return `
+          <article class="glass-card rounded-2xl border border-slate-800/90 hover:border-indigo-500/40 transition-all duration-200 flex flex-col overflow-hidden shadow-xl shadow-black/20">
+            <!-- Accent Top Bar -->
+            <div class="h-1 w-full bg-gradient-to-r ${cfg.accent}"></div>
+
+            <div class="p-5 flex-1 flex flex-col gap-4">
+              <!-- Card Header -->
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${cfg.badge} mb-1.5">
+                    ${escapeHtml(build.game)}
+                  </span>
+                  <h3 class="text-xl font-extrabold text-white tracking-tight">${escapeHtml(build.name)}</h3>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    <span class="px-2 py-0.5 rounded-lg text-[11px] font-semibold border ${elClass}">
+                      ${escapeHtml(build.element)}
+                    </span>
+                    <span class="px-2 py-0.5 rounded-lg text-[11px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                      ${escapeHtml(build.role)}
+                    </span>
+                  </div>
+                </div>
+
+                <!-- Azioni Card -->
+                <div class="flex items-center gap-1">
+                  <button onclick="openModal('${build.id}')" title="Modifica" class="w-9 h-9 rounded-lg bg-slate-850 hover:bg-indigo-600/30 text-slate-400 hover:text-indigo-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-pen text-xs"></i>
+                  </button>
+                  <button onclick="duplicateBuild('${build.id}')" title="Duplica" class="w-9 h-9 rounded-lg bg-slate-850 hover:bg-cyan-600/30 text-slate-400 hover:text-cyan-300 flex items-center justify-center transition">
+                    <i class="fa-solid fa-copy text-xs"></i>
+                  </button>
+                  <button onclick="askDelete('${build.id}')" title="Elimina" class="w-9 h-9 rounded-lg bg-slate-850 hover:bg-rose-600/30 text-slate-400 hover:text-rose-400 flex items-center justify-center transition">
+                    <i class="fa-solid fa-trash text-xs"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Info Build -->
+              <div class="space-y-2 text-xs bg-slate-950/50 rounded-xl p-3.5 border border-slate-800/70">
+                ${infoRow(cfg.weaponLabel, build.weapon, 'fa-khanda text-indigo-400')}
+                ${infoRow(cfg.setLabel, build.set, 'fa-gem text-cyan-400')}
+                ${build.extra && cfg.extraLabel ? infoRow(cfg.extraLabel, build.extra, 'fa-star text-amber-400') : ''}
+                ${infoRow('Main Stats', build.mainstats, 'fa-chart-simple text-emerald-400')}
+                ${infoRow('Priorità', build.priority, 'fa-arrow-up-wide-short text-purple-400')}
+              </div>
+
+              <!-- Team -->
+              ${teamHtml}
+
+              <!-- Rotazione Visuale -->
+              <div class="pt-2 border-t border-slate-800/70">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-purple-400 mb-2 flex items-center gap-1.5">
+                  <i class="fa-solid fa-arrows-rotate"></i> Rotazione
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${rotationHtml}
+                </div>
+              </div>
+
+              <!-- Note -->
+              ${build.notes ? `
+                <div class="mt-auto pt-2 text-[11px] text-slate-400 italic border-t border-slate-800/50">
+                  <i class="fa-solid fa-circle-info mr-1 text-slate-500"></i> ${escapeHtml(build.notes)}
+                </div>
+              ` : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function infoRow(label, value, iconClass) {
+      if (!value) return '';
+      return `
+        <div class="flex items-start gap-2">
+          <i class="fa-solid ${iconClass} w-4 text-center mt-0.5 opacity-85"></i>
+          <div class="flex-1 min-w-0">
+            <span class="text-slate-500 font-medium">${escapeHtml(label)}:</span>
+            <span class="text-slate-200 font-semibold ml-1 break-words">${escapeHtml(value)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // MODALE CREA / MODIFICA E CAMPI DINAMICI
+    // =========================================================================
+    function openModal(id = null) {
+      const modal = document.getElementById('build-modal');
+      const form = document.getElementById('build-form');
+      form.reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('team-members-editor').innerHTML = '';
+      document.getElementById('rotation-steps-editor').innerHTML = '';
+
+      if (id) {
+        const b = builds.find(item => item.id === id);
+        if (!b) return;
+        document.getElementById('modal-title').innerHTML = '<i class="fa-solid fa-pen-to-square text-indigo-400"></i> Modifica Build';
+        document.getElementById('edit-id').value = b.id;
+        document.getElementById('field-game').value = b.game;
+        onGameChange();
+
+        document.getElementById('field-name').value = b.name || '';
+        setSelectValue('field-element', b.element);
+        setSelectValue('field-role', b.role);
+        document.getElementById('field-weapon').value = b.weapon || '';
+        document.getElementById('field-set').value = b.set || '';
+        document.getElementById('field-extra').value = b.extra || '';
+        document.getElementById('field-mainstats').value = b.mainstats || '';
+        document.getElementById('field-priority').value = b.priority || '';
+        document.getElementById('field-notes').value = b.notes || '';
+
+        normalizeTeam(b.team).forEach(member => addTeamMemberInput(member.name, member.artifacts));
+
+        if (b.rotation && b.rotation.length) {
+          b.rotation.forEach(step => addRotationStepInput(step.actor, step.action));
+        }
+      } else {
+        document.getElementById('modal-title').innerHTML = '<i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> Nuova Build';
+        if (activeGame !== 'Tutti') {
+          document.getElementById('field-game').value = activeGame;
+        }
+        onGameChange();
+      }
+
+      updateTeamHint();
+      updateRotationHint();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('build-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function onGameChange() {
+      const game = document.getElementById('field-game').value;
+      const cfg = GAME_CONFIG[game];
+
+      document.getElementById('label-element').textContent = cfg.elementLabel + ' *';
+      document.getElementById('label-role').textContent = cfg.roleLabel + ' *';
+      document.getElementById('label-weapon').textContent = cfg.weaponLabel;
+      document.getElementById('label-set').textContent = cfg.setLabel;
+      document.getElementById('label-mainstats').textContent = cfg.mainstatsLabel;
+      document.getElementById('label-priority').textContent = cfg.priorityLabel;
+      document.getElementById('label-team-artifacts-header').textContent = cfg.teamArtifactLabel || 'Artefatti';
+
+      const extraWrap = document.getElementById('wrapper-extra');
+      if (cfg.extraLabel) {
+        extraWrap.classList.remove('hidden');
+        document.getElementById('label-extra').textContent = cfg.extraLabel;
+      } else {
+        extraWrap.classList.add('hidden');
+        document.getElementById('field-extra').value = '';
+      }
+
+      const elSelect = document.getElementById('field-element');
+      const roleSelect = document.getElementById('field-role');
+      elSelect.innerHTML = cfg.elements.map(el => `<option value="${el}">${el}</option>`).join('');
+      roleSelect.innerHTML = cfg.roles.map(r => `<option value="${r}">${r}</option>`).join('');
+    }
+
+    function addTeamMemberInput(name = '', artifacts = '') {
+      const container = document.getElementById('team-members-editor');
+      const game = document.getElementById('field-game').value;
+      const cfg = GAME_CONFIG[game] || GAME_CONFIG['Genshin Impact'];
+      const placeholderArt = cfg.teamArtifactLabel
+        ? `${cfg.teamArtifactLabel} consigliati (es. Noblesse Oblige 4pc)`
+        : 'Set consigliato';
+
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-2 team-member-row';
+      div.innerHTML = `
+        <input type="text" placeholder="Nome membro" value="${escapeHtml(name)}" class="member-name w-1/3 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500" />
+        <input type="text" placeholder="${escapeHtml(placeholderArt)}" value="${escapeHtml(artifacts)}" class="member-artifacts flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500" />
+        <button type="button" onclick="this.parentElement.remove(); updateTeamHint();" title="Rimuovi membro" class="w-8 h-8 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center transition shrink-0">
+          <i class="fa-solid fa-trash text-[11px]"></i>
+        </button>
+      `;
+      container.appendChild(div);
+      updateTeamHint();
+    }
+
+    function updateTeamHint() {
+      const rows = document.querySelectorAll('#team-members-editor .team-member-row');
+      const hint = document.getElementById('team-empty-hint');
+      if (hint) hint.classList.toggle('hidden', rows.length > 0);
+    }
+
+    function addRotationStepInput(actor = '', action = '') {
+      const container = document.getElementById('rotation-steps-editor');
+      const div = document.createElement('div');
+      div.className = 'flex items-center gap-2 rotation-step-row';
+      div.innerHTML = `
+        <span class="step-num w-6 h-6 rounded-full bg-purple-600/30 border border-purple-500/40 text-purple-200 text-[11px] font-bold flex items-center justify-center shrink-0"></span>
+        <input type="text" placeholder="Personaggio (es. Bennett)" value="${escapeHtml(actor)}" class="step-actor w-1/3 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-purple-500" />
+        <input type="text" placeholder="Azione / Combo (es. E -> Q)" value="${escapeHtml(action)}" class="step-action flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-purple-500" />
+        <button type="button" onclick="this.parentElement.remove(); updateRotationHint();" class="w-8 h-8 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center transition shrink-0">
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+      `;
+      container.appendChild(div);
+      updateRotationHint();
+    }
+
+    function updateRotationHint() {
+      const rows = document.querySelectorAll('#rotation-steps-editor .rotation-step-row');
+      rows.forEach((row, idx) => {
+        row.querySelector('.step-num').textContent = idx + 1;
+      });
+      const hint = document.getElementById('rotation-empty-hint');
+      hint.classList.toggle('hidden', rows.length > 0);
+    }
+
+    function saveBuild(event) {
+      event.preventDefault();
+      const editId = document.getElementById('edit-id').value;
+
+      const teamRows = [...document.querySelectorAll('#team-members-editor .team-member-row')];
+      const team = teamRows.map(row => ({
+        name: row.querySelector('.member-name').value.trim(),
+        artifacts: row.querySelector('.member-artifacts').value.trim()
+      })).filter(m => m.name || m.artifacts);
+
+      const rotationRows = [...document.querySelectorAll('#rotation-steps-editor .rotation-step-row')];
+      const rotation = rotationRows.map(row => ({
+        actor: row.querySelector('.step-actor').value.trim(),
+        action: row.querySelector('.step-action').value.trim()
+      })).filter(s => s.actor || s.action);
+
+      const newBuild = {
+        id: editId || 'build-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        game: document.getElementById('field-game').value,
+        name: document.getElementById('field-name').value.trim(),
+        element: document.getElementById('field-element').value,
+        role: document.getElementById('field-role').value,
+        weapon: document.getElementById('field-weapon').value.trim(),
+        set: document.getElementById('field-set').value.trim(),
+        extra: document.getElementById('field-extra').value.trim(),
+        mainstats: document.getElementById('field-mainstats').value.trim(),
+        priority: document.getElementById('field-priority').value.trim(),
+        team,
+        notes: document.getElementById('field-notes').value.trim(),
+        rotation
+      };
+
+      if (editId) {
+        const idx = builds.findIndex(b => b.id === editId);
+        if (idx !== -1) builds[idx] = newBuild;
+        showToast('Build aggiornata con successo!', 'success');
+      } else {
+        builds.unshift(newBuild);
+        showToast('Nuova build aggiunta!', 'success');
+      }
+
+      saveToStorage();
+      renderGameTabs();
+      populateFilterDropdowns();
+      renderCards();
+      closeModal();
+    }
+
+    // =========================================================================
+    // DUPLICA / ELIMINA
+    // =========================================================================
+    function duplicateBuild(id) {
+      const original = builds.find(b => b.id === id);
+      if (!original) return;
+      const copy = JSON.parse(JSON.stringify(original));
+      copy.id = 'build-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+      copy.name = original.name + ' (Copia)';
+      builds.unshift(copy);
+      saveToStorage();
+      renderGameTabs();
+      populateFilterDropdowns();
+      renderCards();
+      showToast('Build duplicata!', 'info');
+    }
+
+    function askDelete(id) {
+      deleteTargetId = id;
+      document.getElementById('confirm-modal-title').textContent = 'Eliminare questa build?';
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('confirm-delete-btn').onclick = () => {
+        builds = builds.filter(b => b.id !== deleteTargetId);
+        saveToStorage();
+        renderGameTabs();
+        populateFilterDropdowns();
+        renderCards();
+        closeConfirmModal();
+        showToast('Build eliminata.', 'error');
+      };
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      deleteTargetId = null;
+    }
+
+    // =========================================================================
+    // SEZIONE DA FARE & EVENTI (TASK CRUD & RENDER)
+    // =========================================================================
+    function updatePendingTasksBadge() {
+      const pending = tasks.filter(t => !t.done).length;
+      const badge = document.getElementById('pending-tasks-badge');
+      if (!badge) return;
+      badge.textContent = pending;
+      badge.classList.toggle('hidden', pending === 0);
+    }
+
+    function setTaskStatusFilter(status) {
+      taskStatusFilter = status;
+      ['all', 'pending', 'done'].forEach(s => {
+        const btn = document.getElementById(`task-status-${s}`);
+        if (!btn) return;
+        btn.className = s === status
+          ? 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition bg-slate-800 text-white'
+          : 'px-3.5 py-1.5 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-slate-200';
+      });
+      renderTasks();
+    }
+
+    function renderTasks() {
+      const catFilter = document.getElementById('task-filter-category').value;
+      const sortBy = document.getElementById('task-sort-by').value;
+
+      let filtered = tasks.filter(t => {
+        if (activeGame !== 'Tutti' && t.game !== activeGame) return false;
+        if (taskStatusFilter === 'pending' && t.done) return false;
+        if (taskStatusFilter === 'done' && !t.done) return false;
+        if (catFilter !== 'all' && t.category !== catFilter) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (a.done !== b.done) return a.done ? 1 : -1;
+        if (sortBy === 'priority') {
+          const wa = (TASK_PRIORITY_CONFIG[a.priority] || TASK_PRIORITY_CONFIG.Media).weight;
+          const wb = (TASK_PRIORITY_CONFIG[b.priority] || TASK_PRIORITY_CONFIG.Media).weight;
+          if (wb !== wa) return wb - wa;
+        }
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+
+      const listEl = document.getElementById('tasks-list');
+      const emptyEl = document.getElementById('tasks-empty-state');
+      const pendingInScope = tasks.filter(t => (activeGame === 'Tutti' || t.game === activeGame) && !t.done).length;
+
+      document.getElementById('tasks-visible-count').textContent = filtered.length;
+      document.getElementById('tasks-pending-count').textContent = pendingInScope;
+      updatePendingTasksBadge();
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        emptyEl.classList.add('flex');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      emptyEl.classList.remove('flex');
+
+      listEl.innerHTML = filtered.map(task => {
+        const cfg = GAME_CONFIG[task.game] || GAME_CONFIG['Genshin Impact'];
+        const catClass = TASK_CATEGORY_STYLES[task.category] || TASK_CATEGORY_STYLES.Altro;
+        const prio = TASK_PRIORITY_CONFIG[task.priority] || TASK_PRIORITY_CONFIG.Media;
+
+        return `
+          <div class="glass-card rounded-2xl border ${task.done ? 'border-slate-800/50 opacity-65' : 'border-slate-800/90 hover:border-emerald-500/40'} p-4 transition flex items-start gap-3.5">
+            <!-- Checkbox -->
+            <button onclick="toggleTaskDone('${task.id}')" title="${task.done ? 'Segna da fare' : 'Segna completata'}" class="mt-0.5 w-7 h-7 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${
+              task.done
+                ? 'bg-emerald-500 border-emerald-500 text-slate-950'
+                : 'border-slate-600 hover:border-emerald-400 bg-slate-950/60'
+            }">
+              ${task.done ? '<i class="fa-solid fa-check text-xs"></i>' : ''}
+            </button>
+
+            <!-- Contenuto -->
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1.5">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${cfg.badge}">
+                  ${escapeHtml(task.game)}
+                </span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${catClass}">
+                  ${escapeHtml(task.category)}
+                </span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${prio.badge}">
+                  <span class="w-1.5 h-1.5 rounded-full ${prio.dot}"></span>
+                  Priorità ${escapeHtml(task.priority)}
+                </span>
+                ${task.due ? `
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                    <i class="fa-regular fa-clock text-[9px] text-amber-400"></i> ${escapeHtml(task.due)}
+                  </span>
+                ` : ''}
+              </div>
+
+              <h4 class="text-sm sm:text-base font-bold ${task.done ? 'line-through text-slate-400' : 'text-white'} break-words">
+                ${escapeHtml(task.title)}
+              </h4>
+              ${task.notes ? `
+                <p class="text-xs text-slate-400 mt-1 break-words">${escapeHtml(task.notes)}</p>
+              ` : ''}
+            </div>
+
+            <!-- Azioni -->
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="openTaskModal('${task.id}')" title="Modifica" class="w-9 h-9 rounded-lg bg-slate-850 hover:bg-emerald-600/30 text-slate-400 hover:text-emerald-300 flex items-center justify-center transition">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button onclick="askDeleteTask('${task.id}')" title="Elimina" class="w-9 h-9 rounded-lg bg-slate-850 hover:bg-rose-600/30 text-slate-400 hover:text-rose-400 flex items-center justify-center transition">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openTaskModal(id = null) {
+      const modal = document.getElementById('task-modal');
+      document.getElementById('task-form').reset();
+      document.getElementById('task-edit-id').value = '';
+
+      if (id) {
+        const t = tasks.find(item => item.id === id);
+        if (!t) return;
+        document.getElementById('task-modal-title').innerHTML = '<i class="fa-solid fa-pen-to-square text-emerald-400"></i> Modifica Attività';
+        document.getElementById('task-edit-id').value = t.id;
+        document.getElementById('task-field-game').value = t.game;
+        document.getElementById('task-field-title').value = t.title || '';
+        document.getElementById('task-field-category').value = t.category || 'Farming';
+        document.getElementById('task-field-priority').value = t.priority || 'Media';
+        document.getElementById('task-field-due').value = t.due || '';
+        document.getElementById('task-field-notes').value = t.notes || '';
+      } else {
+        document.getElementById('task-modal-title').innerHTML = '<i class="fa-solid fa-list-check text-emerald-400"></i> Nuova Attività';
+        if (activeGame !== 'Tutti') {
+          document.getElementById('task-field-game').value = activeGame;
+        }
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeTaskModal() {
+      const modal = document.getElementById('task-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveTask(event) {
+      event.preventDefault();
+      const editId = document.getElementById('task-edit-id').value;
+      const existing = editId ? tasks.find(t => t.id === editId) : null;
+
+      const taskObj = {
+        id: editId || 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        game: document.getElementById('task-field-game').value,
+        title: document.getElementById('task-field-title').value.trim(),
+        category: document.getElementById('task-field-category').value,
+        priority: document.getElementById('task-field-priority').value,
+        due: document.getElementById('task-field-due').value.trim(),
+        notes: document.getElementById('task-field-notes').value.trim(),
+        done: existing ? !!existing.done : false,
+        createdAt: existing ? existing.createdAt : Date.now()
+      };
+
+      if (editId) {
+        const idx = tasks.findIndex(t => t.id === editId);
+        if (idx !== -1) tasks[idx] = taskObj;
+        showToast('Attività aggiornata!', 'success');
+      } else {
+        tasks.unshift(taskObj);
+        showToast('Nuova attività aggiunta!', 'success');
+      }
+
+      saveTasksToStorage();
+      renderGameTabs();
+      renderTasks();
+      closeTaskModal();
+    }
+
+    function toggleTaskDone(id) {
+      const t = tasks.find(item => item.id === id);
+      if (!t) return;
+      t.done = !t.done;
+      saveTasksToStorage();
+      renderGameTabs();
+      renderTasks();
+      showToast(t.done ? 'Attività completata!' : 'Attività riaperta.', t.done ? 'success' : 'info');
+    }
+
+    function askDeleteTask(id) {
+      deleteTargetId = id;
+      document.getElementById('confirm-modal-title').textContent = 'Eliminare questa attività?';
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('confirm-delete-btn').onclick = () => {
+        tasks = tasks.filter(t => t.id !== deleteTargetId);
+        saveTasksToStorage();
+        renderGameTabs();
+        renderTasks();
+        closeConfirmModal();
+        showToast('Attività eliminata.', 'error');
+      };
+    }
+
+    // =========================================================================
+    // ESPORTA / IMPORTA JSON
+    // =========================================================================
+    function exportData() {
+      const payload = { version: 2, builds, tasks };
+      const dataStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `gachabuild-vault-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast('Backup JSON (Build + Attività) esportato!', 'success');
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed)) {
+            // Retrocompatibilità con vecchi backup che contenevano solo l'array di build
+            builds = parsed.map(b => migrateBuild(b));
+            saveToStorage();
+            showToast(`Importate ${builds.length} build dal backup!`, 'success');
+          } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.builds)) {
+            builds = parsed.builds.map(b => migrateBuild(b));
+            saveToStorage();
+            if (Array.isArray(parsed.tasks)) {
+              tasks = parsed.tasks;
+              saveTasksToStorage();
+            }
+            showToast(`Importate ${builds.length} build e ${tasks.length} attività!`, 'success');
+          } else {
+            throw new Error('Formato non valido');
+          }
+          renderGameTabs();
+          populateFilterDropdowns();
+          renderCards();
+          renderTasks();
+        } catch (err) {
+          showToast('Errore: file JSON non valido.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // =========================================================================
+    // UTILS
+    // =========================================================================
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-500/20 border-emerald-500/50 text-emerald-200',
+        error: 'bg-rose-500/20 border-rose-500/50 text-rose-200',
+        info: 'bg-indigo-500/20 border-indigo-500/50 text-indigo-200'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-semibold shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2600);
+    }
+
+    // =========================================================================
+    // PWA: SERVICE WORKER (uso offline + installazione)
+    // =========================================================================
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
