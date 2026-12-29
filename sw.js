@@ -1,6 +1,6 @@
 // Service worker di GachaBuild Vault: permette l'uso offline.
 // Se aggiorni i file dell'app, incrementa CACHE_VERSION per forzare l'aggiornamento.
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_NAME = `gachavault-${CACHE_VERSION}`;
 
 const APP_SHELL = [

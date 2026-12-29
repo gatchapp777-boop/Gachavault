@@ -81,6 +81,10 @@
       background: linear-gradient(145deg, rgba(21, 30, 50, 0.9), rgba(13, 19, 33, 0.95));
       backdrop-filter: blur(12px);
     }
+    details > summary { list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    details .chev { transition: transform .15s ease; }
+    details[open] > summary .chev { transform: rotate(90deg); }
     .modal-enter {
       animation: modalFadeIn 0.2s ease-out forwards;
     }
@@ -365,45 +369,28 @@
           </div>
         </div>
 
-        <!-- Team & Note -->
+        <!-- Team, Rotazioni & Note -->
         <div class="space-y-4">
           <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
-                <i class="fa-solid fa-users"></i> Team Consigliato & <span id="label-team-artifacts-header">Artefatti</span>
+                <i class="fa-solid fa-users"></i> Team, <span id="label-team-artifacts-header">Artefatti</span> &amp; Rotazioni
               </h3>
-              <button type="button" onclick="addTeamMemberInput()" class="px-3 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition flex items-center gap-1.5">
-                <i class="fa-solid fa-plus"></i> Aggiungi membro
+              <button type="button" onclick="addTeamBlock()" class="px-3 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition flex items-center gap-1.5 shrink-0">
+                <i class="fa-solid fa-plus"></i> Aggiungi team
               </button>
             </div>
 
-            <div id="team-members-editor" class="space-y-2">
-              <!-- Team member inputs generati dinamicamente -->
+            <div id="teams-editor" class="space-y-3">
+              <!-- Team generati dinamicamente -->
             </div>
-            <p id="team-empty-hint" class="text-xs text-slate-500 italic">Nessun membro inserito. Clicca "Aggiungi membro" per indicare chi usare nel team e il suo set consigliato.</p>
+            <p id="teams-empty-hint" class="text-xs text-slate-500 italic">Nessun team inserito. Clicca "Aggiungi team": dentro ogni team puoi mettere i membri e una o più rotazioni.</p>
           </div>
 
           <div>
             <label class="block text-xs font-semibold text-slate-300 mb-1.5"><i class="fa-solid fa-note-sticky text-amber-400 mr-1"></i> Note & Substat</label>
             <input type="text" id="field-notes" placeholder="es. Crit Rate 75%+, ER 120%, EM utile in Vape" class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500" />
           </div>
-        </div>
-
-        <!-- Sezione Rotazione Step-by-Step -->
-        <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800 space-y-3">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-2">
-              <i class="fa-solid fa-arrows-rotate"></i> Rotazione Combo (Step Ordinati)
-            </h3>
-            <button type="button" onclick="addRotationStepInput()" class="px-3 py-1.5 rounded-lg bg-purple-600/20 hover:bg-purple-600/35 border border-purple-500/40 text-purple-300 text-xs font-semibold transition flex items-center gap-1.5">
-              <i class="fa-solid fa-plus"></i> Aggiungi Step
-            </button>
-          </div>
-
-          <div id="rotation-steps-editor" class="space-y-2">
-            <!-- Step inputs generati dinamicamente -->
-          </div>
-          <p id="rotation-empty-hint" class="text-xs text-slate-500 italic">Nessuno step inserito. Clicca "Aggiungi Step" per costruire la sequenza della rotazione.</p>
         </div>
 
         <!-- Footer Modale (Azioni) -->
@@ -748,6 +735,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       loadFromStorage();
+      builds = builds.map(migrateBuild);
       saveToStorage();
       loadTasksFromStorage();
       renderGameTabs();
@@ -787,6 +775,21 @@
       return [];
     }
 
+    function normalizeTeams(teams) {
+      if (!Array.isArray(teams)) return [];
+      const str = v => String(v == null ? '' : v).trim();
+      return teams.map(t => ({
+        name: str(t && t.name),
+        members: normalizeTeam(t && t.members),
+        rotations: (Array.isArray(t && t.rotations) ? t.rotations : []).map(r => ({
+          name: str(r && r.name),
+          steps: (Array.isArray(r && r.steps) ? r.steps : [])
+            .map(st => ({ actor: str(st && st.actor), action: str(st && st.action) }))
+            .filter(st => st.actor || st.action)
+        }))
+      }));
+    }
+
     const VALUE_MIGRATIONS = {
       'Zenless Zone Zero': {
         element: { Fisico: 'Physical', Fuoco: 'Fire', Ghiaccio: 'Ice', Elettrico: 'Electric', Etere: 'Ether' },
@@ -803,7 +806,18 @@
     };
 
     function migrateBuild(b) {
-      const out = { ...b, team: normalizeTeam(b.team) };
+      const out = { ...b };
+      if (!Array.isArray(out.teams)) {
+        // vecchio formato: un solo team + una sola rotazione
+        const members = normalizeTeam(out.team);
+        const steps = Array.isArray(out.rotation) ? out.rotation : [];
+        out.teams = (members.length || steps.length)
+          ? [{ name: 'Team 1', members, rotations: steps.length ? [{ name: 'Rotazione 1', steps }] : [] }]
+          : [];
+      }
+      out.teams = normalizeTeams(out.teams);
+      delete out.team;
+      delete out.rotation;
       const m = VALUE_MIGRATIONS[out.game];
       if (m) {
         if (m.element[out.element]) out.element = m.element[out.element];
@@ -978,7 +992,11 @@
         if (filterEl !== 'all' && b.element !== filterEl) return false;
         if (filterRole !== 'all' && b.role !== filterRole) return false;
         if (query) {
-          const teamText = normalizeTeam(b.team).map(m => `${m.name} ${m.artifacts}`).join(' ');
+          const teamText = (b.teams || []).map(t =>
+            `${t.name} ` +
+            t.members.map(m => `${m.name} ${m.artifacts}`).join(' ') + ' ' +
+            t.rotations.map(r => `${r.name} ` + r.steps.map(st => `${st.actor} ${st.action}`).join(' ')).join(' ')
+          ).join(' ');
           const hay = `${b.name} ${b.role} ${b.element} ${b.weapon} ${b.set} ${teamText} ${b.notes}`.toLowerCase();
           if (!hay.includes(query)) return false;
         }
@@ -1004,45 +1022,7 @@
       grid.innerHTML = filtered.map(build => {
         const cfg = GAME_CONFIG[build.game] || GAME_CONFIG['Genshin Impact'];
         const elClass = ELEMENT_COLORS[build.element] || ELEMENT_COLORS.default;
-        const teamList = normalizeTeam(build.team);
-        const teamArtifactLabel = cfg.teamArtifactLabel || 'Artefatti';
-
-        const teamHtml = teamList.length > 0
-          ? `
-            <div class="pt-2 border-t border-slate-800/70">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400 mb-2 flex items-center gap-1.5">
-                <i class="fa-solid fa-users"></i> Team consigliato & ${escapeHtml(teamArtifactLabel)}
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                ${teamList.map(member => `
-                  <div class="px-2.5 py-2 rounded-lg bg-slate-950/85 border border-slate-800/90 flex flex-col gap-0.5">
-                    <span class="text-xs font-bold text-slate-100 leading-tight">${escapeHtml(member.name)}</span>
-                    ${member.artifacts ? `
-                      <span class="text-[10px] leading-snug text-cyan-300/95 flex items-start gap-1">
-                        <i class="fa-solid fa-gem text-[9px] mt-0.5 shrink-0 opacity-80"></i>
-                        <span class="break-words">${escapeHtml(member.artifacts)}</span>
-                      </span>
-                    ` : `
-                      <span class="text-[10px] text-slate-500 italic">${escapeHtml(teamArtifactLabel)}: da inserire</span>
-                    `}
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-          `
-          : '';
-
-        const rotationHtml = (build.rotation && build.rotation.length > 0)
-          ? build.rotation.map((step, i) => `
-              <div class="flex items-center gap-1.5">
-                <div class="px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-800 text-[11px] flex flex-col">
-                  <span class="font-bold text-indigo-300 leading-tight">${escapeHtml(step.actor)}</span>
-                  <span class="text-slate-300 leading-tight">${escapeHtml(step.action)}</span>
-                </div>
-                ${i < build.rotation.length - 1 ? '<i class="fa-solid fa-chevron-right text-[10px] text-slate-600"></i>' : ''}
-              </div>
-            `).join('')
-          : '<span class="text-xs text-slate-500 italic">Nessuna rotazione inserita</span>';
+        const teamsHtml = renderTeamsHtml(build, cfg);
 
         return `
           <article class="glass-card rounded-2xl border border-slate-800/90 hover:border-indigo-500/40 transition-all duration-200 flex flex-col overflow-hidden shadow-xl shadow-black/20">
@@ -1090,18 +1070,8 @@
                 ${infoRow('Priorità', build.priority, 'fa-arrow-up-wide-short text-purple-400')}
               </div>
 
-              <!-- Team -->
-              ${teamHtml}
-
-              <!-- Rotazione Visuale -->
-              <div class="pt-2 border-t border-slate-800/70">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-purple-400 mb-2 flex items-center gap-1.5">
-                  <i class="fa-solid fa-arrows-rotate"></i> Rotazione
-                </div>
-                <div class="flex flex-wrap items-center gap-1.5">
-                  ${rotationHtml}
-                </div>
-              </div>
+              <!-- Team & Rotazioni -->
+              ${teamsHtml}
 
               <!-- Note -->
               ${build.notes ? `
@@ -1113,6 +1083,74 @@
           </article>
         `;
       }).join('');
+    }
+
+    function renderTeamsHtml(build, cfg) {
+      const label = cfg.teamArtifactLabel || 'Artefatti';
+      const teams = build.teams || [];
+      const header = `
+        <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+          <i class="fa-solid fa-users"></i> Team consigliati &amp; rotazioni
+        </div>`;
+      if (!teams.length) {
+        return `<div class="pt-2 border-t border-slate-800/70 space-y-2">${header}
+          <span class="text-xs text-slate-500 italic">Nessun team o rotazione inserito</span></div>`;
+      }
+
+      const membersHtml = team => team.members.length === 0 ? '' : `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+          ${team.members.map(member => `
+            <div class="px-2.5 py-2 rounded-lg bg-slate-950/85 border border-slate-800/90 flex flex-col gap-0.5">
+              <span class="text-xs font-bold text-slate-100 leading-tight">${escapeHtml(member.name)}</span>
+              ${member.artifacts ? `
+                <span class="text-[10px] leading-snug text-cyan-300/95 flex items-start gap-1">
+                  <i class="fa-solid fa-gem text-[9px] mt-0.5 shrink-0 opacity-80"></i>
+                  <span class="break-words">${escapeHtml(member.artifacts)}</span>
+                </span>
+              ` : `
+                <span class="text-[10px] text-slate-500 italic">${escapeHtml(label)}: da inserire</span>
+              `}
+            </div>
+          `).join('')}
+        </div>`;
+
+      const rotationsHtml = team => team.rotations.length === 0 ? '' : team.rotations.map((rot, ri) => `
+        <div>
+          <div class="text-[11px] font-bold uppercase tracking-wider text-purple-400 mb-1.5 flex items-center gap-1.5">
+            <i class="fa-solid fa-arrows-rotate"></i> ${escapeHtml(rot.name || (team.rotations.length > 1 ? 'Rotazione ' + (ri + 1) : 'Rotazione'))}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${rot.steps.length === 0 ? '<span class="text-xs text-slate-500 italic">Nessuno step inserito</span>' : rot.steps.map((step, i) => `
+              <div class="flex items-center gap-1.5">
+                <div class="px-2.5 py-1.5 rounded-lg bg-slate-950/90 border border-slate-800 text-[11px] flex flex-col">
+                  <span class="font-bold text-indigo-300 leading-tight">${escapeHtml(step.actor)}</span>
+                  <span class="text-slate-300 leading-tight">${escapeHtml(step.action)}</span>
+                </div>
+                ${i < rot.steps.length - 1 ? '<i class="fa-solid fa-chevron-right text-[10px] text-slate-600"></i>' : ''}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      return `
+        <div class="pt-2 border-t border-slate-800/70 space-y-2">
+          ${header}
+          ${teams.map((team, ti) => `
+            <details class="rounded-xl border border-slate-800/90 bg-slate-950/40" ${ti === 0 ? 'open' : ''}>
+              <summary class="cursor-pointer select-none px-3 py-2.5 text-xs font-bold text-slate-100 flex items-center gap-2">
+                <i class="chev fa-solid fa-chevron-right text-[9px] text-slate-500"></i>
+                <span class="flex-1 break-words">${escapeHtml(team.name || 'Team ' + (ti + 1))}</span>
+                <span class="text-[10px] font-medium text-slate-500 shrink-0">${team.members.length} membri · ${team.rotations.length} rot.</span>
+              </summary>
+              <div class="px-3 pb-3 space-y-3">
+                ${membersHtml(team)}
+                ${rotationsHtml(team)}
+                ${(!team.members.length && !team.rotations.length) ? '<span class="text-xs text-slate-500 italic">Team vuoto</span>' : ''}
+              </div>
+            </details>
+          `).join('')}
+        </div>`;
     }
 
     function infoRow(label, value, iconClass) {
@@ -1136,8 +1174,7 @@
       const form = document.getElementById('build-form');
       form.reset();
       document.getElementById('edit-id').value = '';
-      document.getElementById('team-members-editor').innerHTML = '';
-      document.getElementById('rotation-steps-editor').innerHTML = '';
+      document.getElementById('teams-editor').innerHTML = '';
 
       if (id) {
         const b = builds.find(item => item.id === id);
@@ -1157,11 +1194,7 @@
         document.getElementById('field-priority').value = b.priority || '';
         document.getElementById('field-notes').value = b.notes || '';
 
-        normalizeTeam(b.team).forEach(member => addTeamMemberInput(member.name, member.artifacts));
-
-        if (b.rotation && b.rotation.length) {
-          b.rotation.forEach(step => addRotationStepInput(step.actor, step.action));
-        }
+        migrateBuild(b).teams.forEach(t => addTeamBlock(t));
       } else {
         document.getElementById('modal-title').innerHTML = '<i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> Nuova Build';
         if (activeGame !== 'Tutti') {
@@ -1170,8 +1203,7 @@
         onGameChange();
       }
 
-      updateTeamHint();
-      updateRotationHint();
+      updateTeamsHint();
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
@@ -1209,73 +1241,142 @@
       roleSelect.innerHTML = cfg.roles.map(r => `<option value="${r}">${r}</option>`).join('');
     }
 
-    function addTeamMemberInput(name = '', artifacts = '') {
-      const container = document.getElementById('team-members-editor');
+    const INPUT_CLS = 'px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none';
+    const DEL_BTN_CLS = 'w-9 h-9 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center transition shrink-0';
+
+    function updateTeamsHint() {
+      const blocks = document.querySelectorAll('#teams-editor .team-block');
+      document.getElementById('teams-empty-hint').classList.toggle('hidden', blocks.length > 0);
+    }
+
+    function addTeamBlock(team) {
+      const isNew = !team;
+      team = team || { name: '', members: [], rotations: [] };
+      const div = document.createElement('div');
+      div.className = 'team-block rounded-xl border border-cyan-500/25 bg-slate-900/60 p-3 space-y-3';
+      div.innerHTML = `
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-users text-cyan-400 text-xs shrink-0"></i>
+          <input type="text" placeholder="Nome team (es. Team principale)" value="${escapeHtml(team.name)}" class="team-name flex-1 min-w-0 ${INPUT_CLS} focus:border-cyan-500 font-semibold" />
+          <button type="button" onclick="removeTeamBlock(this)" title="Elimina questo team" class="${DEL_BTN_CLS}">
+            <i class="fa-solid fa-trash text-[11px]"></i>
+          </button>
+        </div>
+
+        <div class="members-list space-y-2"></div>
+        <button type="button" onclick="addMemberRow(this.closest('.team-block'))" class="px-3 py-1.5 rounded-lg bg-cyan-600/15 hover:bg-cyan-600/30 border border-cyan-500/30 text-cyan-300 text-xs font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-plus"></i> Aggiungi membro
+        </button>
+
+        <div class="rotations-list space-y-3"></div>
+        <button type="button" onclick="addRotationBlock(this.closest('.team-block'))" class="px-3 py-1.5 rounded-lg bg-purple-600/15 hover:bg-purple-600/30 border border-purple-500/30 text-purple-300 text-xs font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-plus"></i> Aggiungi rotazione
+        </button>
+      `;
+      document.getElementById('teams-editor').appendChild(div);
+      team.members.forEach(m => addMemberRow(div, m.name, m.artifacts));
+      team.rotations.forEach(r => addRotationBlock(div, r));
+      if (isNew) addMemberRow(div);
+      updateTeamsHint();
+      return div;
+    }
+
+    function removeTeamBlock(btn) {
+      btn.closest('.team-block').remove();
+      updateTeamsHint();
+    }
+
+    function addMemberRow(teamEl, name = '', artifacts = '') {
       const game = document.getElementById('field-game').value;
       const cfg = GAME_CONFIG[game] || GAME_CONFIG['Genshin Impact'];
       const placeholderArt = cfg.teamArtifactLabel
         ? `${cfg.teamArtifactLabel} consigliati (es. Noblesse Oblige 4pc)`
         : 'Set consigliato';
-
       const div = document.createElement('div');
       div.className = 'flex items-center gap-2 team-member-row';
       div.innerHTML = `
-        <input type="text" placeholder="Nome membro" value="${escapeHtml(name)}" class="member-name w-1/3 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500" />
-        <input type="text" placeholder="${escapeHtml(placeholderArt)}" value="${escapeHtml(artifacts)}" class="member-artifacts flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-500" />
-        <button type="button" onclick="this.parentElement.remove(); updateTeamHint();" title="Rimuovi membro" class="w-8 h-8 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center transition shrink-0">
+        <input type="text" placeholder="Nome membro" value="${escapeHtml(name)}" class="member-name w-1/3 min-w-0 ${INPUT_CLS} focus:border-cyan-500" />
+        <input type="text" placeholder="${escapeHtml(placeholderArt)}" value="${escapeHtml(artifacts)}" class="member-artifacts flex-1 min-w-0 ${INPUT_CLS} focus:border-cyan-500" />
+        <button type="button" onclick="this.closest('.team-member-row').remove()" title="Rimuovi membro" class="${DEL_BTN_CLS}">
           <i class="fa-solid fa-trash text-[11px]"></i>
         </button>
       `;
-      container.appendChild(div);
-      updateTeamHint();
+      teamEl.querySelector('.members-list').appendChild(div);
     }
 
-    function updateTeamHint() {
-      const rows = document.querySelectorAll('#team-members-editor .team-member-row');
-      const hint = document.getElementById('team-empty-hint');
-      if (hint) hint.classList.toggle('hidden', rows.length > 0);
+    function addRotationBlock(teamEl, rot) {
+      const isNew = !rot;
+      rot = rot || { name: '', steps: [] };
+      const div = document.createElement('div');
+      div.className = 'rotation-block rounded-lg border border-purple-500/25 bg-slate-950/50 p-2.5 space-y-2';
+      div.innerHTML = `
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-arrows-rotate text-purple-400 text-xs shrink-0"></i>
+          <input type="text" placeholder="Nome rotazione (es. Apertura, Rotazione standard)" value="${escapeHtml(rot.name)}" class="rotation-name flex-1 min-w-0 ${INPUT_CLS} focus:border-purple-500 font-semibold" />
+          <button type="button" onclick="removeRotationBlock(this)" title="Elimina questa rotazione" class="${DEL_BTN_CLS}">
+            <i class="fa-solid fa-trash text-[11px]"></i>
+          </button>
+        </div>
+        <div class="steps-list space-y-2"></div>
+        <button type="button" onclick="addStepRow(this.closest('.rotation-block'))" class="px-3 py-1.5 rounded-lg bg-purple-600/15 hover:bg-purple-600/30 border border-purple-500/30 text-purple-300 text-xs font-semibold transition flex items-center gap-1.5">
+          <i class="fa-solid fa-plus"></i> Aggiungi step
+        </button>
+      `;
+      teamEl.querySelector('.rotations-list').appendChild(div);
+      rot.steps.forEach(st => addStepRow(div, st.actor, st.action));
+      if (isNew) addStepRow(div);
+      return div;
     }
 
-    function addRotationStepInput(actor = '', action = '') {
-      const container = document.getElementById('rotation-steps-editor');
+    function removeRotationBlock(btn) {
+      btn.closest('.rotation-block').remove();
+    }
+
+    function addStepRow(rotEl, actor = '', action = '') {
       const div = document.createElement('div');
       div.className = 'flex items-center gap-2 rotation-step-row';
       div.innerHTML = `
         <span class="step-num w-6 h-6 rounded-full bg-purple-600/30 border border-purple-500/40 text-purple-200 text-[11px] font-bold flex items-center justify-center shrink-0"></span>
-        <input type="text" placeholder="Personaggio (es. Bennett)" value="${escapeHtml(actor)}" class="step-actor w-1/3 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-purple-500" />
-        <input type="text" placeholder="Azione / Combo (es. E -> Q)" value="${escapeHtml(action)}" class="step-action flex-1 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-purple-500" />
-        <button type="button" onclick="this.parentElement.remove(); updateRotationHint();" class="w-8 h-8 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 flex items-center justify-center transition shrink-0">
+        <input type="text" placeholder="Personaggio (es. Bennett)" value="${escapeHtml(actor)}" class="step-actor w-1/3 min-w-0 ${INPUT_CLS} focus:border-purple-500" />
+        <input type="text" placeholder="Azione / Combo (es. E -> Q)" value="${escapeHtml(action)}" class="step-action flex-1 min-w-0 ${INPUT_CLS} focus:border-purple-500" />
+        <button type="button" onclick="removeStepRow(this)" title="Rimuovi step" class="${DEL_BTN_CLS}">
           <i class="fa-solid fa-xmark text-xs"></i>
         </button>
       `;
-      container.appendChild(div);
-      updateRotationHint();
+      rotEl.querySelector('.steps-list').appendChild(div);
+      renumberSteps(rotEl);
     }
 
-    function updateRotationHint() {
-      const rows = document.querySelectorAll('#rotation-steps-editor .rotation-step-row');
-      rows.forEach((row, idx) => {
+    function removeStepRow(btn) {
+      const rotEl = btn.closest('.rotation-block');
+      btn.closest('.rotation-step-row').remove();
+      renumberSteps(rotEl);
+    }
+
+    function renumberSteps(rotEl) {
+      rotEl.querySelectorAll('.rotation-step-row').forEach((row, idx) => {
         row.querySelector('.step-num').textContent = idx + 1;
       });
-      const hint = document.getElementById('rotation-empty-hint');
-      hint.classList.toggle('hidden', rows.length > 0);
     }
 
     function saveBuild(event) {
       event.preventDefault();
       const editId = document.getElementById('edit-id').value;
 
-      const teamRows = [...document.querySelectorAll('#team-members-editor .team-member-row')];
-      const team = teamRows.map(row => ({
-        name: row.querySelector('.member-name').value.trim(),
-        artifacts: row.querySelector('.member-artifacts').value.trim()
-      })).filter(m => m.name || m.artifacts);
-
-      const rotationRows = [...document.querySelectorAll('#rotation-steps-editor .rotation-step-row')];
-      const rotation = rotationRows.map(row => ({
-        actor: row.querySelector('.step-actor').value.trim(),
-        action: row.querySelector('.step-action').value.trim()
-      })).filter(s => s.actor || s.action);
+      const teams = [...document.querySelectorAll('#teams-editor .team-block')].map(tb => ({
+        name: tb.querySelector('.team-name').value.trim(),
+        members: [...tb.querySelectorAll('.members-list .team-member-row')].map(row => ({
+          name: row.querySelector('.member-name').value.trim(),
+          artifacts: row.querySelector('.member-artifacts').value.trim()
+        })).filter(m => m.name || m.artifacts),
+        rotations: [...tb.querySelectorAll('.rotations-list .rotation-block')].map(rb => ({
+          name: rb.querySelector('.rotation-name').value.trim(),
+          steps: [...rb.querySelectorAll('.rotation-step-row')].map(row => ({
+            actor: row.querySelector('.step-actor').value.trim(),
+            action: row.querySelector('.step-action').value.trim()
+          })).filter(st => st.actor || st.action)
+        })).filter(r => r.name || r.steps.length)
+      })).filter(t => t.name || t.members.length || t.rotations.length);
 
       const newBuild = {
         id: editId || 'build-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
@@ -1288,9 +1389,8 @@
         extra: document.getElementById('field-extra').value.trim(),
         mainstats: document.getElementById('field-mainstats').value.trim(),
         priority: document.getElementById('field-priority').value.trim(),
-        team,
         notes: document.getElementById('field-notes').value.trim(),
-        rotation
+        teams
       };
 
       if (editId) {
